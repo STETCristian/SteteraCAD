@@ -34,8 +34,8 @@ function main() {
     doc.setUnit(RS.Millimeter);
 
     var v = {
-        type: "22", height: 600, length: 1000, depth: 100, power: "1680",
-        textHeight: 150, showLabel: true, layer: "Radiatoare"
+        type: "22K", height: 600, length: 1000, depth: 100, power: "958", valve: "½\"",
+        textHeight: 200, showLabel: true, layer: "INC_ELEM"
     };
 
     var angles = [0, 90, 180, 270, 30, 200];
@@ -51,33 +51,44 @@ function main() {
         if (!isBlockReferenceEntity(ref)) {
             continue;
         }
-        check(ref.getReferencedBlockName()==="RAD_22_600x1000_D100", "nume bloc: " + ref.getReferencedBlockName());
+        check(ref.getReferencedBlockName()==="RAD_22K_600x1000_D100", "nume bloc: " + ref.getReferencedBlockName());
         var atts = doc.queryChildEntities(id, RS.EntityAttribute);
-        check(atts.length===7, "7 atribute (gasite: " + atts.length + ")");
+        check(atts.length===8, "8 atribute (gasite: " + atts.length + ")");
         var bb = ref.getBoundingBox();
         print("     marime: " + RadiatorLib.fmt(bb.getWidth()) + " x " + RadiatorLib.fmt(bb.getHeight()));
     }
 
-    check(doc.queryBlockReferences(doc.getBlockId("RAD_22_600x1000_D100")).length===angles.length,
+    check(doc.queryBlockReferences(doc.getBlockId("RAD_22K_600x1000_D100")).length===angles.length,
           "un singur bloc refolosit pentru aceeasi dimensiune");
 
     // geometry of the first radiator (angle 0): body 1000 x 100 above insertion point
     var ref0 = doc.queryEntity(ids[0]);
     var r = RadiatorLib.readValues(doc, ref0);
-    check(r.type==="22" && r.height===600 && r.length===1000 && r.depth===100 && r.power==="1680",
-          "citire valori: " + r.type + " " + r.height + "x" + r.length + " D" + r.depth + " P" + r.power);
+    check(r.type==="22K" && r.height===600 && r.length===1000 && r.depth===100 && r.power==="958" && r.valve==="½\"",
+          "citire valori: " + r.type + " " + r.height + "x" + r.length + " D" + r.depth + " P" + r.power + " V" + r.valve);
+    check(RadiatorLib.getLabelText(r)==="22K×600×1000", "eticheta: " + RadiatorLib.getLabelText(r));
+    check(RadiatorLib.getPowerText(r)==="Q=958W; V=½\"", "putere: " + RadiatorLib.getPowerText(r));
+    var bodyIds = doc.queryBlockEntities(doc.getBlockId("RAD_22K_600x1000_D100"));
+    var nHatch = 0, nCircle = 0, nPoly = 0;
+    for (var b=0; b<bodyIds.length; b++) {
+        var be = doc.queryEntityDirect(bodyIds[b]);
+        if (isHatchEntity(be)) nHatch++;
+        else if (isCircleEntity(be)) nCircle++;
+        else if (isPolylineEntity(be)) { nPoly++; check(be.countVertices()===6, "contur cu tesituri (6 varfuri)"); }
+    }
+    check(nHatch===1 && nCircle===2 && nPoly===1, "bloc: 1 contur, 1 umplutura, 2 cercuri racord");
     check(r.showLabel===true, "eticheta vizibila");
-    check(Math.abs(r.textHeight-150)<0.01, "inaltime text 150");
+    check(Math.abs(r.textHeight-200)<0.01, "inaltime text 200");
 
     // modify radiator 2 (180 degrees):
     var nv = {
-        type: "33", height: 900, length: 1400, depth: 155, power: "",
+        type: "33K", height: 900, length: 1400, depth: 150, power: "", valve: "½\"",
         textHeight: 150, showLabel: true, layer: "Radiatoare"
     };
     var oldRef = doc.queryEntity(ids[2]);
     var newId = RadiatorLib.replace(di, oldRef, nv, "Modifica radiator");
     var newRef = doc.queryEntity(newId);
-    check(isBlockReferenceEntity(newRef) && newRef.getReferencedBlockName()==="RAD_33_900x1400_D155",
+    check(isBlockReferenceEntity(newRef) && newRef.getReferencedBlockName()==="RAD_33K_900x1400_D150",
           "radiator modificat: " + (isNull(newRef) ? "-" : newRef.getReferencedBlockName()));
     check(isNull(doc.queryEntity(ids[2])) || doc.queryEntity(ids[2]).isUndone(), "radiatorul vechi a fost sters");
     check(newRef.getPosition().equalsFuzzy(oldRef.getPosition()), "pozitie pastrata");

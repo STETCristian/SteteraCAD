@@ -4,7 +4,7 @@
  * Un radiator este un bloc obisnuit (compatibil DWG/DXF), cu numele
  *   RAD_<tip>_<H>x<L>_D<D>     (ex. RAD_22_600x1000_D100)
  * si cu atribute:
- *   TIP, H, L, D, P   (valorile brute, ascunse)
+ *   TIP, H, L, D, P, V (valorile brute, ascunse; V = racord robinet)
  *   ETICHETA, PUTERE  (textele afisate langa radiator)
  * Toate valorile sunt in milimetri; in desen se convertesc in unitatea desenului.
  *
@@ -27,10 +27,11 @@ RadiatorLib.blockPrefix = "RAD_";
  * Latimea (adancimea) tipica in plan, in mm, pentru tipurile uzuale.
  */
 RadiatorLib.typeDepths = {
-    "10": 47, "11": 63, "20": 66, "21": 77, "22": 100, "33": 155
+    "10": 50, "11": 50, "20": 100, "21": 100, "22": 100, "33": 150,
+    "10K": 50, "11K": 50, "20K": 100, "21K": 100, "22K": 100, "33K": 150
 };
 
-RadiatorLib.types = ["11", "21", "22", "33", "10", "20"];
+RadiatorLib.types = ["22K", "33K", "11K", "21K", "22", "33", "11", "21"];
 RadiatorLib.heights = ["300", "400", "450", "500", "600", "900"];
 RadiatorLib.lengths = ["400", "500", "600", "700", "800", "900", "1000", "1100", "1200",
                        "1400", "1600", "1800", "2000", "2200", "2400", "2600", "3000"];
@@ -64,7 +65,7 @@ RadiatorLib.fmt = function(v) {
 };
 
 RadiatorLib.getDefaultDepth = function(type) {
-    var d = RadiatorLib.typeDepths["" + type];
+    var d = RadiatorLib.typeDepths[("" + type).toUpperCase()];
     if (isNull(d)) {
         return 100;
     }
@@ -88,14 +89,15 @@ RadiatorLib.getPanelCount = function(type) {
 RadiatorLib.loadValues = function() {
     var g = RadiatorLib.settingsGroup;
     var v = {};
-    v.type = RSettings.getStringValue(g + "/Type", "22");
+    v.type = RSettings.getStringValue(g + "/Type", "22K");
     v.height = RadiatorLib.parseNumber(RSettings.getStringValue(g + "/Height", "600"));
     v.length = RadiatorLib.parseNumber(RSettings.getStringValue(g + "/Length", "1000"));
     v.depth = RadiatorLib.parseNumber(RSettings.getStringValue(g + "/Depth", "100"));
     v.power = RSettings.getStringValue(g + "/Power", "");
-    v.textHeight = RadiatorLib.parseNumber(RSettings.getStringValue(g + "/TextHeight", "150"));
+    v.valve = RSettings.getStringValue(g + "/Valve", "½\"");
+    v.textHeight = RadiatorLib.parseNumber(RSettings.getStringValue(g + "/TextHeight", "200"));
     v.showLabel = RSettings.getBoolValue(g + "/ShowLabel", true);
-    v.layer = RSettings.getStringValue(g + "/Layer", "Radiatoare");
+    v.layer = RSettings.getStringValue(g + "/Layer", "INC_ELEM");
     return v;
 };
 
@@ -106,6 +108,7 @@ RadiatorLib.saveValues = function(v) {
     RSettings.setValue(g + "/Length", RadiatorLib.fmt(v.length));
     RSettings.setValue(g + "/Depth", RadiatorLib.fmt(v.depth));
     RSettings.setValue(g + "/Power", "" + v.power);
+    RSettings.setValue(g + "/Valve", "" + v.valve);
     RSettings.setValue(g + "/TextHeight", RadiatorLib.fmt(v.textHeight));
     RSettings.setValue(g + "/ShowLabel", v.showLabel===true);
     RSettings.setValue(g + "/Layer", "" + v.layer);
@@ -130,6 +133,7 @@ RadiatorLib.showDialog = function(values, title) {
     var cbLength = dialog.findChild("Length");
     var leDepth = dialog.findChild("Depth");
     var lePower = dialog.findChild("Power");
+    var leValve = dialog.findChild("Valve");
     var leTextHeight = dialog.findChild("TextHeight");
     var chShowLabel = dialog.findChild("ShowLabel");
     var leLayer = dialog.findChild("Layer");
@@ -150,6 +154,7 @@ RadiatorLib.showDialog = function(values, title) {
     cbLength.setEditText(RadiatorLib.fmt(values.length));
     leDepth.text = RadiatorLib.fmt(values.depth);
     lePower.text = "" + values.power;
+    leValve.text = isNull(values.valve) ? "" : ("" + values.valve);
     leTextHeight.text = RadiatorLib.fmt(values.textHeight);
     chShowLabel.checked = (values.showLabel===true);
     leLayer.text = "" + values.layer;
@@ -157,7 +162,7 @@ RadiatorLib.showDialog = function(values, title) {
 
     // changing the type sets the typical depth for that type:
     cbType.editTextChanged.connect(function(text) {
-        var d = RadiatorLib.typeDepths[("" + text).trim()];
+        var d = RadiatorLib.typeDepths[("" + text).trim().toUpperCase()];
         if (!isNull(d)) {
             leDepth.text = "" + d;
         }
@@ -176,6 +181,7 @@ RadiatorLib.showDialog = function(values, title) {
         v.length = RadiatorLib.parseNumber(cbLength.currentText);
         v.depth = RadiatorLib.parseNumber(leDepth.text);
         v.power = ("" + lePower.text).trim();
+        v.valve = ("" + leValve.text).trim();
         v.textHeight = RadiatorLib.parseNumber(leTextHeight.text);
         v.showLabel = (chShowLabel.checked===true);
         v.layer = ("" + leLayer.text).trim();
@@ -222,15 +228,23 @@ RadiatorLib.getBlockName = function(v) {
             + "_D" + RadiatorLib.fmt(v.depth);
 };
 
+/**
+ * Line 1 of the label, as in the existing drawings: "22K×600×1000".
+ */
 RadiatorLib.getLabelText = function(v) {
-    return "R" + v.type + " " + RadiatorLib.fmt(v.height) + "x" + RadiatorLib.fmt(v.length);
+    return v.type + "×" + RadiatorLib.fmt(v.height) + "×" + RadiatorLib.fmt(v.length);
 };
 
+/**
+ * Line 2 of the label: "Q=958W; V=½"" (xxx if the power is not known yet).
+ */
 RadiatorLib.getPowerText = function(v) {
-    if (isNull(v.power) || ("" + v.power).length===0) {
-        return "";
+    var p = (isNull(v.power) || ("" + v.power).length===0) ? "xxx" : ("" + v.power);
+    var ret = "Q=" + p + "W";
+    if (!isNull(v.valve) && ("" + v.valve).length>0) {
+        ret += "; V=" + v.valve;
     }
-    return v.power + " W";
+    return ret;
 };
 
 /**
@@ -249,25 +263,79 @@ RadiatorLib.getUnitFactor = function(doc) {
  * (already converted to drawing units).
  */
 RadiatorLib.getBodyShapes = function(doc, v) {
+    return [RadiatorLib.getOutline(doc, v)].concat(RadiatorLib.getConnectionShapes(doc, v));
+};
+
+/**
+ * \return Entities of the radiator body in block coordinates:
+ * outline (color 7), solid fill (ByBlock), connection circles (color 7, 0.09).
+ */
+RadiatorLib.getBodyEntities = function(doc, v) {
+    var ret = [];
+    var white = RColor.createFromCadIndex(7);
+
+    var outline = shapeToEntity(doc, RadiatorLib.getOutline(doc, v));
+    RadiatorLib.setByBlock(doc, outline);
+    outline.setColor(white);
+    ret.push(outline);
+
+    var hatch = RadiatorLib.createHatch(doc, v);
+    RadiatorLib.setByBlock(doc, hatch);
+    ret.push(hatch);
+
+    var circles = RadiatorLib.getConnectionShapes(doc, v);
+    for (var i=0; i<circles.length; i++) {
+        var c = shapeToEntity(doc, circles[i]);
+        RadiatorLib.setByBlock(doc, c);
+        c.setColor(white);
+        c.setLineweight(RLineweight.Weight009);
+        ret.push(c);
+    }
+    return ret;
+};
+
+/**
+ * Body outline: rectangle L x D, wall side plain, room side with
+ * 30 mm chamfers (as block Rad.PANOU in the existing drawings).
+ */
+RadiatorLib.getOutline = function(doc, v) {
     var f = RadiatorLib.getUnitFactor(doc);
     var l2 = v.length * f / 2;
     var d = v.depth * f;
-    var ret = [];
-
+    var c = Math.min(30 * f, d / 3, l2 / 3);
     var pl = new RPolyline();
     pl.appendVertex(new RVector(-l2, 0));
     pl.appendVertex(new RVector(l2, 0));
-    pl.appendVertex(new RVector(l2, d));
-    pl.appendVertex(new RVector(-l2, d));
+    pl.appendVertex(new RVector(l2, d - c));
+    pl.appendVertex(new RVector(l2 - c, d));
+    pl.appendVertex(new RVector(-l2 + c, d));
+    pl.appendVertex(new RVector(-l2, d - c));
     pl.setClosed(true);
-    ret.push(pl);
+    return pl;
+};
 
-    var n = RadiatorLib.getPanelCount(v.type);
-    for (var i=1; i<n; i++) {
-        var y = d * i / n;
-        ret.push(new RLine(new RVector(-l2, y), new RVector(l2, y)));
-    }
-    return ret;
+/**
+ * Connection points: circles Ø30, 100 mm past each end.
+ */
+RadiatorLib.getConnectionShapes = function(doc, v) {
+    var f = RadiatorLib.getUnitFactor(doc);
+    var x = v.length * f / 2 + 100 * f;
+    var y = v.depth * f / 2;
+    var r = 15 * f;
+    return [
+        new RCircle(new RVector(-x, y), r),
+        new RCircle(new RVector(x, y), r)
+    ];
+};
+
+RadiatorLib.createHatch = function(doc, v) {
+    var hd = new RHatchData();
+    hd.setDocument(doc);
+    hd.setSolid(true);
+    hd.setPatternName("SOLID");
+    hd.newLoop();
+    hd.addBoundary(RadiatorLib.getOutline(doc, v));
+    return new RHatchEntity(doc, hd);
 };
 
 /**
@@ -289,7 +357,7 @@ RadiatorLib.getTextDefinitions = function(doc, v, flipped) {
     var f = RadiatorLib.getUnitFactor(doc);
     var d = v.depth * f;
     var th = v.textHeight * f;
-    var gap = th * 0.6;
+    var gap = th * 1.3;
     var spacing = th * 1.6;
 
     var label = RadiatorLib.getLabelText(v);
@@ -299,9 +367,7 @@ RadiatorLib.getTextDefinitions = function(doc, v, flipped) {
     var lines = [];
     if (v.showLabel) {
         lines.push("ETICHETA");
-        if (power.length>0) {
-            lines.push("PUTERE");
-        }
+        lines.push("PUTERE");
     }
 
     var posOf = function(tag) {
@@ -319,6 +385,7 @@ RadiatorLib.getTextDefinitions = function(doc, v, flipped) {
         ["L", RadiatorLib.fmt(v.length), false, new RVector(0, d/2)],
         ["D", RadiatorLib.fmt(v.depth), false, new RVector(0, d/2)],
         ["P", "" + v.power, false, new RVector(0, d/2)],
+        ["V", isNull(v.valve) ? "" : ("" + v.valve), false, new RVector(0, d/2)],
         ["ETICHETA", label, lines.indexOf("ETICHETA")>=0, posOf("ETICHETA")],
         ["PUTERE", power, lines.indexOf("PUTERE")>=0, posOf("PUTERE")]
     ];
@@ -370,14 +437,10 @@ RadiatorLib.ensureBlock = function(di, v, title) {
     var blockId = doc.getStorage().getMaxObjectId();
 
     var i, e;
-    var shapes = RadiatorLib.getBodyShapes(doc, v);
-    for (i=0; i<shapes.length; i++) {
-        e = shapeToEntity(doc, shapes[i]);
-        if (isNull(e)) {
-            continue;
-        }
+    var entities = RadiatorLib.getBodyEntities(doc, v);
+    for (i=0; i<entities.length; i++) {
+        e = entities[i];
         e.setBlockId(blockId);
-        RadiatorLib.setByBlock(doc, e);
         op.addObject(e, false);
     }
 
@@ -408,8 +471,8 @@ RadiatorLib.ensureLayer = function(di, layerName, title) {
     if (doc.hasLayer(layerName)) {
         return doc.getLayerId(layerName);
     }
-    var layer = new RLayer(doc, layerName, false, false, new RColor("red"),
-                           doc.getLinetypeId("CONTINUOUS"), RLineweight.Weight025, false);
+    var layer = new RLayer(doc, layerName, false, false, RColor.createFromCadIndex(182),
+                           doc.getLinetypeId("CONTINUOUS"), RLineweight.Weight018, false);
     var op = new RAddObjectOperation(layer, title, false);
     op.setTransactionGroup(doc.getTransactionGroup());
     di.applyOperation(op);
@@ -431,6 +494,10 @@ RadiatorLib.getPreviewOperation = function(doc, v, pos, angle) {
             op.addObject(e);
         }
     }
+    var hatch = RadiatorLib.createHatch(doc, v);
+    hatch.rotate(angle, new RVector(0,0));
+    hatch.move(pos);
+    op.addObject(hatch);
     var flipped = RadiatorLib.isUpsideDown(angle);
     var defs = RadiatorLib.getTextDefinitions(doc, v, flipped);
     for (i=0; i<defs.length; i++) {
@@ -544,6 +611,9 @@ RadiatorLib.readValues = function(doc, ref) {
         }
         else if (tag==="P") {
             v.power = text;
+        }
+        else if (tag==="V") {
+            v.valve = text;
         }
         else if (tag==="ETICHETA") {
             v.showLabel = !att.isInvisible();

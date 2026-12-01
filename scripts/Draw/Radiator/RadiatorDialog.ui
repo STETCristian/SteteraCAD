@@ -19,7 +19,7 @@
      <item row="0" column="0">
       <widget class="QLabel" name="TypeLabel">
        <property name="text">
-        <string>Tip radiator (ex. 11, 21, 22, 33):</string>
+        <string>Tip radiator (ex. 22K, 33K):</string>
        </property>
        <property name="buddy">
         <cstring>Type</cstring>
@@ -84,7 +84,7 @@
      <item row="4" column="0">
       <widget class="QLabel" name="PowerLabel">
        <property name="text">
-        <string>Putere (W, opțional):</string>
+        <string>Putere Q (W, gol = xxx):</string>
        </property>
        <property name="buddy">
         <cstring>Power</cstring>
@@ -96,6 +96,20 @@
       </widget>
      </item>
      <item row="5" column="0">
+      <widget class="QLabel" name="ValveLabel">
+       <property name="text">
+        <string>Racord robinet V:</string>
+       </property>
+       <property name="buddy">
+        <cstring>Valve</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="5" column="1">
+      <widget class="QLineEdit" name="Valve">
+      </widget>
+     </item>
+     <item row="6" column="0">
       <widget class="QLabel" name="TextHeightLabel">
        <property name="text">
         <string>Înălțime text (mm în desen):</string>
@@ -105,11 +119,11 @@
        </property>
       </widget>
      </item>
-     <item row="5" column="1">
+     <item row="6" column="1">
       <widget class="QLineEdit" name="TextHeight">
       </widget>
      </item>
-     <item row="6" column="0">
+     <item row="7" column="0">
       <widget class="QLabel" name="LayerLabel">
        <property name="text">
         <string>Strat:</string>
@@ -119,7 +133,7 @@
        </property>
       </widget>
      </item>
-     <item row="6" column="1">
+     <item row="7" column="1">
       <widget class="QLineEdit" name="Layer">
       </widget>
      </item>
@@ -128,7 +142,7 @@
    <item>
     <widget class="QCheckBox" name="ShowLabel">
      <property name="text">
-      <string>Scrie eticheta lângă radiator (tip, H x L, putere)</string>
+      <string>Scrie eticheta lângă radiator (22K×600×1000 / Q=…W; V=½")</string>
      </property>
     </widget>
    </item>
@@ -160,6 +174,7 @@
   <tabstop>Length</tabstop>
   <tabstop>Depth</tabstop>
   <tabstop>Power</tabstop>
+  <tabstop>Valve</tabstop>
   <tabstop>TextHeight</tabstop>
   <tabstop>Layer</tabstop>
   <tabstop>ShowLabel</tabstop>
