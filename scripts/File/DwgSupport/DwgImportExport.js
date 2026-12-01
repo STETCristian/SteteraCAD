@@ -86,38 +86,64 @@ DwgImportExport.createDxfImporter = function(doc, fileName) {
 };
 
 /**
- * \return A DXF exporter for the given document (see createDxfImporter).
+ * \return The document interface that owns the given document, or undefined.
+ * Exporting through the owning document interface uses the native (C++)
+ * dxflib exporter directly. Calling exportFile on an exporter object
+ * returned to the script does not work in all script engine versions.
  */
-DwgImportExport.createDxfExporter = function(doc, fileName) {
-    var exp = undefined;
-    try {
-        exp = RFileExporterRegistry.getFileExporter(fileName, "", doc);
-    } catch (e) {
-        qWarning("DwgSupport: getFileExporter failed: " + e);
-        exp = undefined;
-    }
-    if (isNull(exp) || !isFunction(exp.exportFile)) {
-        try {
-            exp = new RDxfExporter(doc);
-        } catch (e2) {
-            qWarning("DwgSupport: new RDxfExporter failed: " + e2);
-            exp = undefined;
+DwgImportExport.findDocumentInterface = function(doc) {
+    var candidates = [];
+    var appWin = RMainWindowQt.getMainWindow();
+    if (!isNull(appWin) && isFunction(appWin.getDocumentInterface)) {
+        var cur = appWin.getDocumentInterface();
+        if (!isNull(cur)) {
+            candidates.push(cur);
         }
     }
-    if (isNull(exp) || !isFunction(exp.exportFile)) {
-        try {
-            exp = new RDxfExporterFactory().instantiate(doc, null, null);
-        } catch (e3) {
-            qWarning("DwgSupport: RDxfExporterFactory failed: " + e3);
-            exp = undefined;
+    if (!isNull(appWin)) {
+        var mdiArea = appWin.getMdiArea();
+        if (!isNull(mdiArea)) {
+            var children = mdiArea.subWindowList();
+            for (var i=0; i<children.length; i++) {
+                if (isFunction(children[i].getDocumentInterface)) {
+                    candidates.push(children[i].getDocumentInterface());
+                }
+            }
         }
     }
-    if (isNull(exp) || !isFunction(exp.exportFile)) {
-        return undefined;
+
+    var fileName = doc.getFileName();
+    var count = doc.queryAllEntities().length;
+    for (var k=0; k<candidates.length; k++) {
+        var di = candidates[k];
+        if (isNull(di)) {
+            continue;
+        }
+        var d = di.getDocument();
+        if (isNull(d)) {
+            continue;
+        }
+        if (d===doc ||
+            (d.getFileName()===fileName && d.queryAllEntities().length===count)) {
+            return di;
+        }
     }
-    return exp;
+    return undefined;
 };
 
+/**
+ * Writes the given document to a DXF file without changing its file name.
+ */
+DwgImportExport.exportDxf = function(doc, dxfFileName) {
+    var di = DwgImportExport.findDocumentInterface(doc);
+    if (isNull(di)) {
+        qWarning("DwgSupport: no document interface found for document");
+        return false;
+    }
+    // last argument false: do not set the file name of the document
+    // and do not reset its modified flag:
+    return di.exportFile(dxfFileName, "", false);
+};
 
 /**
  * Importer factory.
@@ -266,14 +292,7 @@ DwgExporter.prototype.exportFile = function(fileName, nameFilter, setFileName) {
     var workDir = DwgConverter.createTempDir();
     var tmpDxf = workDir + "/drawing.dxf";
 
-    var dxfExporter = DwgImportExport.createDxfExporter(doc, tmpDxf);
-    if (isNull(dxfExporter)) {
-        DwgConverter.removeDir(workDir);
-        DwgConverter.showError("Eroare la salvarea DWG", "Nu a fost găsit exportatorul DXF.");
-        return false;
-    }
-    var ok = dxfExporter.exportFile(tmpDxf, "", false);
-    DwgImportExport.destroy(dxfExporter);
+    var ok = DwgImportExport.exportDxf(doc, tmpDxf);
     if (!ok) {
         DwgConverter.removeDir(workDir);
         DwgConverter.showError("Eroare la salvarea DWG", "Desenul nu a putut fi scris temporar ca DXF.");
