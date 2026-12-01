@@ -86,8 +86,8 @@ DwgImportExport.createDxfImporter = function(doc, fileName) {
 };
 
 /**
- * Renames anonymous blocks (*U..., used by AutoCAD for dynamic block
- * instances) to normal names (_U...).
+ * Renames anonymous blocks (*U... used by AutoCAD for dynamic block
+ * instances, *X...) to normal names (_U..., _X...).
  *
  * The built-in DXF exporter does not write anonymous block definitions
  * but keeps the block references to them. When converted back to DWG,
@@ -109,7 +109,9 @@ DwgImportExport.renameAnonymousBlocks = function(doc) {
     var count = 0;
     for (i=0; i<names.length; i++) {
         var name = names[i];
-        if (name.length<2 || name[0]!=="*" || name[1].toUpperCase()!=="U") {
+        // *U: dynamic block instances, *X: hatch / AEC object blocks:
+        var t = name.length<2 ? "" : name[1].toUpperCase();
+        if (name[0]!=="*" || (t!=="U" && t!=="X")) {
             continue;
         }
         var newName = "_" + name.substring(1);
@@ -281,6 +283,8 @@ DwgImportExport.saveDwg = function(di, fileName, overwriteWarning) {
         DwgConverter.showError("Eroare la salvarea DWG", "Desenul nu a putut fi scris temporar ca DXF.");
         return false;
     }
+
+    DwgConverter.fixHandseed(tmpDxf);
 
     var res = DwgConverter.convert(tmpDxf, "DWG", workDir + "/conv");
     if (!res.ok) {

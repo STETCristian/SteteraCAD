@@ -263,7 +263,7 @@ DwgConverter.runProcess = function(program, args) {
     }
     // conversion of big drawings can take a while (max. 10 minutes):
     var finished = process.waitForFinished(600000);
-    var output = "" + process.readAll();
+    var output = DwgConverter.readDeviceText(process);
     if (!finished) {
         process.kill();
         return { ok: false, output: "Conversia a durat prea mult și a fost oprită.\n" + output };
@@ -347,16 +347,107 @@ DwgConverter.convert = function(inputFile, outputType, workDir) {
         // ODA also writes an error report next to the output:
         var errFile = DwgConverter.findFileWithSuffix(outDir, "err");
         if (!isNull(errFile)) {
-            var f = new QFile(errFile);
-            if (f.open(QIODevice.ReadOnly)) {
-                err += "\n\n" + ("" + f.readAll()).substring(0, 2000);
-                f.close();
+            var errText = DwgConverter.readTextFileLatin1(errFile);
+            if (!isNull(errText)) {
+                err += "\n\n" + errText.substring(0, 2000);
             }
         }
         return { ok: false, error: err };
     }
 
     return { ok: true, file: outFile };
+};
+
+DwgConverter.setLatin1 = function(ts) {
+    if (RSettings.getQtVersion() >= 0x060000) {
+        ts.setEncoding(QStringConverter.Latin1);
+    }
+    else {
+        ts.setCodec("ISO-8859-1");
+    }
+};
+
+/**
+ * Reads all remaining text of a QIODevice (e.g. a finished QProcess).
+ */
+DwgConverter.readDeviceText = function(device) {
+    try {
+        var ts = new QTextStream(device);
+        DwgConverter.setLatin1(ts);
+        return ts.readAll();
+    } catch (e) {
+        return "";
+    }
+};
+
+/**
+ * Reads a text file byte by byte (Latin-1), so that writing it back with
+ * writeTextFileLatin1 does not change any byte.
+ */
+DwgConverter.readTextFileLatin1 = function(fileName) {
+    var file = new QFile(fileName);
+    if (!file.open(makeQIODeviceOpenMode(QIODevice.ReadOnly))) {
+        return undefined;
+    }
+    var ts = new QTextStream(file);
+    DwgConverter.setLatin1(ts);
+    var ret = ts.readAll();
+    file.close();
+    return ret;
+};
+
+DwgConverter.writeTextFileLatin1 = function(fileName, str) {
+    var file = new QFile(fileName);
+    if (!file.open(makeQIODeviceOpenMode(QIODevice.WriteOnly, QIODevice.Truncate))) {
+        return false;
+    }
+    var ts = new QTextStream(file);
+    DwgConverter.setLatin1(ts);
+    ts.writeString(str);
+    ts.flush();
+    file.close();
+    return true;
+};
+
+/**
+ * The built-in DXF exporter always writes $HANDSEED FFFF. For drawings
+ * with handles above that (big drawings from AutoCAD), the converter
+ * then creates objects with colliding handles and aborts. This sets
+ * $HANDSEED to the highest handle used in the file + 1.
+ *
+ * \return true if the file was changed.
+ */
+DwgConverter.fixHandseed = function(dxfFile) {
+    var s = DwgConverter.readTextFileLatin1(dxfFile);
+    if (isNull(s) || s.length===0) {
+        return false;
+    }
+    var lines = s.split("\n");
+    var maxHandle = 0;
+    var seedIndex = -1;
+    for (var i=0; i+1<lines.length; i+=2) {
+        var code = lines[i].trim();
+        if (code==="5" || code==="105") {
+            var h = parseInt(lines[i+1].trim(), 16);
+            if (!isNaN(h) && h>maxHandle) {
+                maxHandle = h;
+            }
+        }
+        else if (code==="9" && lines[i+1].trim()==="$HANDSEED" && i+3<lines.length) {
+            seedIndex = i+3;
+        }
+    }
+    if (seedIndex<0) {
+        return false;
+    }
+    var current = parseInt(lines[seedIndex].trim(), 16);
+    if (!isNaN(current) && current>maxHandle) {
+        return false;
+    }
+    var cr = lines[seedIndex].endsWith("\r") ? "\r" : "";
+    lines[seedIndex] = (maxHandle+1).toString(16).toUpperCase() + cr;
+    qDebug("DwgSupport: $HANDSEED set to " + (maxHandle+1).toString(16));
+    return DwgConverter.writeTextFileLatin1(dxfFile, lines.join("\n"));
 };
 
 DwgConverter.showError = function(title, text) {
