@@ -53,7 +53,7 @@ function main() {
         }
         check(ref.getReferencedBlockName()==="RAD_22K_600x1000_D100", "nume bloc: " + ref.getReferencedBlockName());
         var atts = doc.queryChildEntities(id, RS.EntityAttribute);
-        check(atts.length===8, "8 atribute (gasite: " + atts.length + ")");
+        check(atts.length===2, "2 atribute vizibile (gasite: " + atts.length + ")");
         var bb = ref.getBoundingBox();
         print("     marime: " + RadiatorLib.fmt(bb.getWidth()) + " x " + RadiatorLib.fmt(bb.getHeight()));
     }
@@ -98,6 +98,25 @@ function main() {
     di.undo();
     check(!isNull(doc.queryEntity(ids[2])) && !doc.queryEntity(ids[2]).isUndone(), "Undo readuce radiatorul vechi");
     di.redo();
+
+    // radiator without label: no attributes, values from block name:
+    var vNo = { type: "11K", height: 500, length: 800, depth: 50, power: "", valve: "",
+                textHeight: 200, showLabel: false, layer: "INC_ELEM" };
+    doc.startTransactionGroup();
+    var idNo = RadiatorLib.insert(di, vNo, new RVector(0, -3000), 0, doc.getLayerId("INC_ELEM"), "Radiator");
+    check(doc.queryChildEntities(idNo, RS.EntityAttribute).length===0, "fara eticheta: fara atribute");
+    var rNo = RadiatorLib.readValues(doc, doc.queryEntity(idNo));
+    check(rNo.type==="11K" && rNo.height===500 && rNo.length===800 && rNo.depth===50 && rNo.showLabel===false,
+          "fara eticheta: valori din numele blocului");
+
+    // label with unknown power:
+    var vX = { type: "33K", height: 600, length: 1200, depth: 150, power: "", valve: "½\"",
+               textHeight: 125, showLabel: true, layer: "INC_ELEM" };
+    check(RadiatorLib.getPowerText(vX)==="Q=xxxW; V=½\"", "putere necunoscuta: " + RadiatorLib.getPowerText(vX));
+    doc.startTransactionGroup();
+    var idX = RadiatorLib.insert(di, vX, new RVector(3000, -3000), 0, doc.getLayerId("INC_ELEM"), "Radiator");
+    var rX = RadiatorLib.readValues(doc, doc.queryEntity(idX));
+    check(rX.power==="" && rX.valve==="½\"" && Math.abs(rX.textHeight-125)<0.01, "citire xxx -> putere goala, V pastrat");
 
     // unit conversion: drawing in meters:
     var docM = new RDocument(new RMemoryStorage(), new RSpatialIndexSimple());

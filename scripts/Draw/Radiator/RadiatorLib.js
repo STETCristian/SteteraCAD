@@ -3,9 +3,10 @@
  *
  * Un radiator este un bloc obisnuit (compatibil DWG/DXF), cu numele
  *   RAD_<tip>_<H>x<L>_D<D>     (ex. RAD_22_600x1000_D100)
- * si cu atribute:
- *   TIP, H, L, D, P, V (valorile brute, ascunse; V = racord robinet)
- *   ETICHETA, PUTERE  (textele afisate langa radiator)
+ * si cu atributele vizibile (daca eticheta e activa):
+ *   ETICHETA  "22K×600×1000"
+ *   PUTERE    "Q=958W; V=½""  (Q=xxxW daca puterea nu e cunoscuta)
+ * Tipul, H, L si D se citesc din numele blocului, Q si V din eticheta.
  * Toate valorile sunt in milimetri; in desen se convertesc in unitatea desenului.
  *
  * Geometrie (in coordonatele blocului):
@@ -379,15 +380,16 @@ RadiatorLib.getTextDefinitions = function(doc, v, flipped) {
         return new RVector(0, d + gap + row * spacing + th/2);
     };
 
+    // note: only visible attributes are used. The DXF/DWG export of
+    // QCAD Community does not keep the 'invisible' flag nor attribute
+    // definitions, so hidden data attributes would show up in AutoCAD.
+    // Type, H, L and D are kept in the block name, P and V in the label.
+    if (!v.showLabel) {
+        return [];
+    }
     return [
-        ["TIP", "" + v.type, false, new RVector(0, d/2)],
-        ["H", RadiatorLib.fmt(v.height), false, new RVector(0, d/2)],
-        ["L", RadiatorLib.fmt(v.length), false, new RVector(0, d/2)],
-        ["D", RadiatorLib.fmt(v.depth), false, new RVector(0, d/2)],
-        ["P", "" + v.power, false, new RVector(0, d/2)],
-        ["V", isNull(v.valve) ? "" : ("" + v.valve), false, new RVector(0, d/2)],
-        ["ETICHETA", label, lines.indexOf("ETICHETA")>=0, posOf("ETICHETA")],
-        ["PUTERE", power, lines.indexOf("PUTERE")>=0, posOf("PUTERE")]
+        ["ETICHETA", label, true, posOf("ETICHETA")],
+        ["PUTERE", power, true, posOf("PUTERE")]
     ];
 };
 
@@ -441,18 +443,6 @@ RadiatorLib.ensureBlock = function(di, v, title) {
     for (i=0; i<entities.length; i++) {
         e = entities[i];
         e.setBlockId(blockId);
-        op.addObject(e, false);
-    }
-
-    var defs = RadiatorLib.getTextDefinitions(doc, v, false);
-    for (i=0; i<defs.length; i++) {
-        var def = defs[i];
-        var td = RadiatorLib.createTextData(doc, v, def[1], def[3]);
-        var ad = new RAttributeDefinitionData(td, def[0], def[0]);
-        e = new RAttributeDefinitionEntity(doc, ad);
-        e.setInvisible(!def[2]);
-        e.setBlockId(blockId);
-        RadiatorLib.setByBlock(doc, e);
         op.addObject(e, false);
     }
 
@@ -597,26 +587,17 @@ RadiatorLib.readValues = function(doc, ref) {
         }
         var tag = att.getTag();
         var text = att.getPlainText();
-        if (tag==="TIP" && text.length>0) {
-            v.type = text;
-        }
-        else if (tag==="H" && isNumberGreaterZero(RadiatorLib.parseNumber(text))) {
-            v.height = RadiatorLib.parseNumber(text);
-        }
-        else if (tag==="L" && isNumberGreaterZero(RadiatorLib.parseNumber(text))) {
-            v.length = RadiatorLib.parseNumber(text);
-        }
-        else if (tag==="D" && isNumberGreaterZero(RadiatorLib.parseNumber(text))) {
-            v.depth = RadiatorLib.parseNumber(text);
-        }
-        else if (tag==="P") {
-            v.power = text;
-        }
-        else if (tag==="V") {
-            v.valve = text;
+        if (tag==="PUTERE") {
+            // "Q=958W; V=½"" (Q=xxxW if not known):
+            var mp = /Q\s*=\s*([^W;]*)\s*W?(?:\s*;\s*V\s*=\s*(.*))?$/.exec(text);
+            if (!isNull(mp)) {
+                var pw = ("" + mp[1]).trim();
+                v.power = isNaN(RadiatorLib.parseNumber(pw)) ? "" : pw;
+                v.valve = isNull(mp[2]) ? "" : ("" + mp[2]).trim();
+            }
         }
         else if (tag==="ETICHETA") {
-            v.showLabel = !att.isInvisible();
+            v.showLabel = true;
             if (f>0) {
                 v.textHeight = att.getTextHeight() / f;
             }
