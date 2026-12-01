@@ -50,6 +50,74 @@ DwgImportExport.destroy = function(obj) {
 };
 
 
+/**
+ * \return A DXF importer for the given document. Tries the registry first,
+ * then the built-in dxflib importer directly (the registry call does not
+ * return a usable object in all script engine versions).
+ */
+DwgImportExport.createDxfImporter = function(doc, fileName) {
+    var imp = undefined;
+    try {
+        imp = RFileImporterRegistry.getFileImporter(fileName, "", doc);
+    } catch (e) {
+        qWarning("DwgSupport: getFileImporter failed: " + e);
+        imp = undefined;
+    }
+    if (isNull(imp) || !isFunction(imp.importFile)) {
+        try {
+            imp = new RDxfImporter(doc);
+        } catch (e2) {
+            qWarning("DwgSupport: new RDxfImporter failed: " + e2);
+            imp = undefined;
+        }
+    }
+    if (isNull(imp) || !isFunction(imp.importFile)) {
+        try {
+            imp = new RDxfImporterFactory().instantiate(doc, null, null);
+        } catch (e3) {
+            qWarning("DwgSupport: RDxfImporterFactory failed: " + e3);
+            imp = undefined;
+        }
+    }
+    if (isNull(imp) || !isFunction(imp.importFile)) {
+        return undefined;
+    }
+    return imp;
+};
+
+/**
+ * \return A DXF exporter for the given document (see createDxfImporter).
+ */
+DwgImportExport.createDxfExporter = function(doc, fileName) {
+    var exp = undefined;
+    try {
+        exp = RFileExporterRegistry.getFileExporter(fileName, "", doc);
+    } catch (e) {
+        qWarning("DwgSupport: getFileExporter failed: " + e);
+        exp = undefined;
+    }
+    if (isNull(exp) || !isFunction(exp.exportFile)) {
+        try {
+            exp = new RDxfExporter(doc);
+        } catch (e2) {
+            qWarning("DwgSupport: new RDxfExporter failed: " + e2);
+            exp = undefined;
+        }
+    }
+    if (isNull(exp) || !isFunction(exp.exportFile)) {
+        try {
+            exp = new RDxfExporterFactory().instantiate(doc, null, null);
+        } catch (e3) {
+            qWarning("DwgSupport: RDxfExporterFactory failed: " + e3);
+            exp = undefined;
+        }
+    }
+    if (isNull(exp) || !isFunction(exp.exportFile)) {
+        return undefined;
+    }
+    return exp;
+};
+
 
 /**
  * Importer factory.
@@ -115,14 +183,14 @@ DwgImporter.prototype.importFile = function(fileName, nameFilter, params) {
         return false;
     }
 
-    var dxfImporter = RFileImporterRegistry.getFileImporter(res.file, "", doc, null, null);
+    var dxfImporter = DwgImportExport.createDxfImporter(doc, res.file);
     if (isNull(dxfImporter)) {
         DwgConverter.removeDir(workDir);
         DwgConverter.showError("Eroare la deschiderea DWG", "Nu a fost găsit importatorul DXF.");
         return false;
     }
 
-    var ok = dxfImporter.importFile(res.file, "", isNull(params) ? {} : params);
+    var ok = dxfImporter.importFile(res.file, "");
     DwgImportExport.destroy(dxfImporter);
     DwgConverter.removeDir(workDir);
 
@@ -198,7 +266,7 @@ DwgExporter.prototype.exportFile = function(fileName, nameFilter, setFileName) {
     var workDir = DwgConverter.createTempDir();
     var tmpDxf = workDir + "/drawing.dxf";
 
-    var dxfExporter = RFileExporterRegistry.getFileExporter(tmpDxf, "", doc, null, null);
+    var dxfExporter = DwgImportExport.createDxfExporter(doc, tmpDxf);
     if (isNull(dxfExporter)) {
         DwgConverter.removeDir(workDir);
         DwgConverter.showError("Eroare la salvarea DWG", "Nu a fost găsit exportatorul DXF.");
