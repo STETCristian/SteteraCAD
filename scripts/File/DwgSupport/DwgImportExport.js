@@ -86,6 +86,58 @@ DwgImportExport.createDxfImporter = function(doc, fileName) {
 };
 
 /**
+ * Renames anonymous blocks (*U..., used by AutoCAD for dynamic block
+ * instances) to normal names (_U...).
+ *
+ * The built-in DXF exporter does not write anonymous block definitions
+ * but keeps the block references to them. When converted back to DWG,
+ * those references would point to missing blocks and the converter
+ * replaces them with empty blocks: the content of all dynamic block
+ * instances would be lost. Block references point to blocks by id, so
+ * renaming keeps everything linked.
+ *
+ * \return Number of renamed blocks.
+ */
+DwgImportExport.renameAnonymousBlocks = function(doc) {
+    var storage = doc.getStorage();
+    var names = doc.getBlockNames();
+    var used = {};
+    var i;
+    for (i=0; i<names.length; i++) {
+        used[names[i].toLowerCase()] = true;
+    }
+    var count = 0;
+    for (i=0; i<names.length; i++) {
+        var name = names[i];
+        if (name.length<2 || name[0]!=="*" || name[1].toUpperCase()!=="U") {
+            continue;
+        }
+        var newName = "_" + name.substring(1);
+        var n = 1;
+        while (used[newName.toLowerCase()]===true) {
+            newName = "_" + name.substring(1) + "_" + n;
+            n++;
+        }
+        var block = doc.queryBlock(name);
+        if (isNull(block)) {
+            continue;
+        }
+        try {
+            block.setName(newName);
+            storage.saveObject(block, false, true);
+            used[newName.toLowerCase()] = true;
+            count++;
+        } catch (e) {
+            qWarning("DwgSupport: cannot rename block " + name + ": " + e);
+        }
+    }
+    if (count>0) {
+        qDebug("DwgSupport: renamed " + count + " anonymous blocks");
+    }
+    return count;
+};
+
+/**
  * Importer factory.
  */
 function DwgImporterFactory() {
@@ -158,6 +210,9 @@ DwgImporter.prototype.importFile = function(fileName, nameFilter, params) {
 
     var ok = dxfImporter.importFile(res.file, "");
     DwgImportExport.destroy(dxfImporter);
+    if (ok) {
+        DwgImportExport.renameAnonymousBlocks(doc);
+    }
     DwgConverter.removeDir(workDir);
 
     if (!isNull(appWin)) {
