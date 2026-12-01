@@ -60,7 +60,7 @@ Write-Host "Program gasit: $exe"
 # 1. copy add-on
 $target = Join-Path $QcadDir "scripts\File\DwgSupport"
 New-Item -ItemType Directory -Force -Path $target | Out-Null
-Copy-Item -Path (Join-Path $source "*.js") -Destination $target -Force
+Copy-Item -Path (Join-Path $source "*") -Destination $target -Recurse -Force
 Write-Host "Add-on DWG copiat in: $target"
 
 # 2. file association (current user, no admin rights needed for this part)

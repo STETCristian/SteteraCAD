@@ -9,7 +9,7 @@ Conversia se face automat, în fundal, cu un program gratuit separat:
 - **Fișier → Deschide** acceptă acum și fișiere `.dwg`.
 - **Fișier → Salvează** (Ctrl+S) pe un desen deschis din DWG îl salvează tot ca DWG.
   Versiunea veche este păstrată lângă el, ca `nume.bak` (exact ca AutoCAD).
-- **Fișier → Salvează ca** are în lista de formate și „DWG”.
+- **Fișier → Salvează ca DWG…** salvează orice desen (și unul nou sau un DXF) ca DWG.
 - **Dublu-clic** pe un fișier `.dwg` în Windows îl deschide direct în program.
 - **Fișier → Convertor DWG…** arată ce program de conversie se folosește și te lasă să alegi altul.
 
@@ -50,10 +50,14 @@ apoi repornește programul.
 
 - `scripts/File/DwgSupport/DwgConverter.js` – găsește și rulează convertorul extern
   (ODA File Converter sau LibreDWG `dwg2dxf`/`dxf2dwg`).
-- `scripts/File/DwgSupport/DwgImportExport.js` – importator/exportator DWG scris în
-  script (`RFileImporterAdapter` / `RFileExporterAdapter`) care folosește intern
-  importatorul/exportatorul DXF. Se înregistrează doar dacă nu există deja un
-  importator DWG nativ.
+- `scripts/File/DwgSupport/DwgImportExport.js` – importator DWG scris în script
+  (`RFileImporterAdapter`, folosește intern importatorul DXF; se înregistrează doar
+  dacă nu există deja un importator DWG nativ) și funcția `saveDwg`.
+  Un exportator scris în script (`RFileExporterFactoryAdapter`) nu este apelat de
+  QCAD 27, de aceea salvarea DWG se face prin preluarea comenzii Fișier → Salvează:
+  `DwgSupportPostInit.js` îndreaptă acțiunea Save spre `DwgSave.js`, care
+  „îmbracă” `Save.prototype.save` pentru fișierele `.dwg`.
+- `scripts/File/DwgSupport/SaveAsDwg/` – comanda Fișier → Salvează ca DWG….
 - Setări (în `QCAD3.ini`, grupul `DwgSupport`): `ConverterPath`, `DxfVersion`
   (implicit `ACAD2000`), `DwgVersion` (implicit `ACAD2013`).
 - ODA File Converter este un program separat, gratuit dar cu sursă închisă; SteteraCAD

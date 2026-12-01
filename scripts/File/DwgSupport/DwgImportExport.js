@@ -86,66 +86,6 @@ DwgImportExport.createDxfImporter = function(doc, fileName) {
 };
 
 /**
- * \return The document interface that owns the given document, or undefined.
- * Exporting through the owning document interface uses the native (C++)
- * dxflib exporter directly. Calling exportFile on an exporter object
- * returned to the script does not work in all script engine versions.
- */
-DwgImportExport.findDocumentInterface = function(doc) {
-    var candidates = [];
-    var appWin = RMainWindowQt.getMainWindow();
-    if (!isNull(appWin) && isFunction(appWin.getDocumentInterface)) {
-        var cur = appWin.getDocumentInterface();
-        if (!isNull(cur)) {
-            candidates.push(cur);
-        }
-    }
-    if (!isNull(appWin)) {
-        var mdiArea = appWin.getMdiArea();
-        if (!isNull(mdiArea)) {
-            var children = mdiArea.subWindowList();
-            for (var i=0; i<children.length; i++) {
-                if (isFunction(children[i].getDocumentInterface)) {
-                    candidates.push(children[i].getDocumentInterface());
-                }
-            }
-        }
-    }
-
-    var fileName = doc.getFileName();
-    var count = doc.queryAllEntities().length;
-    for (var k=0; k<candidates.length; k++) {
-        var di = candidates[k];
-        if (isNull(di)) {
-            continue;
-        }
-        var d = di.getDocument();
-        if (isNull(d)) {
-            continue;
-        }
-        if (d===doc ||
-            (d.getFileName()===fileName && d.queryAllEntities().length===count)) {
-            return di;
-        }
-    }
-    return undefined;
-};
-
-/**
- * Writes the given document to a DXF file without changing its file name.
- */
-DwgImportExport.exportDxf = function(doc, dxfFileName) {
-    var di = DwgImportExport.findDocumentInterface(doc);
-    if (isNull(di)) {
-        qWarning("DwgSupport: no document interface found for document");
-        return false;
-    }
-    // last argument false: do not set the file name of the document
-    // and do not reset its modified flag:
-    return di.exportFile(dxfFileName, "", false);
-};
-
-/**
  * Importer factory.
  */
 function DwgImporterFactory() {
@@ -240,51 +180,34 @@ DwgImporter.prototype.importFile = function(fileName, nameFilter, params) {
 
 
 /**
- * Exporter factory.
+ * Saves the document of the given document interface as DWG.
+ *
+ * Note: a DWG exporter registered from script (RFileExporterFactoryAdapter)
+ * is not used by QCAD 27, so saving is done here and called from the
+ * hooked File > Save action (see DwgSave.js) and File > Save as DWG.
+ *
+ * \return true on success.
  */
-function DwgExporterFactory() {
-    RFileExporterFactoryAdapter.call(this);
-}
-
-DwgExporterFactory.prototype = new RFileExporterFactoryAdapter();
-
-DwgExporterFactory.prototype.getFilterStrings = function() {
-    return [ DwgImportExport.exportFilter ];
-};
-
-DwgExporterFactory.prototype.canExport = function(fileName, nameFilter) {
-    if (DwgImportExport.isDwg(fileName, nameFilter)) {
-        // low priority: a native DWG exporter (if any) wins:
-        return 10;
-    }
-    return -1;
-};
-
-DwgExporterFactory.prototype.instantiate = function(document, messageHandler, progressHandler) {
-    return new DwgExporter(document, messageHandler, progressHandler);
-};
-
-
-
-/**
- * Exporter: document -> temporary DXF -> DWG.
- */
-function DwgExporter(document, messageHandler, progressHandler) {
-    RFileExporterAdapter.call(this, document, messageHandler, progressHandler);
-}
-
-DwgExporter.prototype = new RFileExporterAdapter();
-
-DwgExporter.prototype.getCorrectedFileName = function(fileName, nameFilter) {
-    if (new QFileInfo(fileName).suffix().toLowerCase()!=="dwg") {
-        return fileName + ".dwg";
-    }
-    return fileName;
-};
-
-DwgExporter.prototype.exportFile = function(fileName, nameFilter, setFileName) {
-    var doc = this.getDocument();
+DwgImportExport.saveDwg = function(di, fileName, overwriteWarning) {
     var appWin = RMainWindowQt.getMainWindow();
+    if (isNull(di)) {
+        return false;
+    }
+    var doc = di.getDocument();
+
+    if (new QFileInfo(fileName).suffix().toLowerCase()!=="dwg") {
+        fileName = fileName + ".dwg";
+    }
+
+    if (overwriteWarning===true && new QFileInfo(fileName).exists()) {
+        var ret = QMessageBox.warning(appWin, "Suprascrie fișierul?",
+            "Fișierul „" + QDir.toNativeSeparators(fileName) + "” există deja. Îl suprascrieți?",
+            makeQMessageBoxStandardButtons(QMessageBox.Yes, QMessageBox.No));
+        if (ret!==QMessageBox.Yes) {
+            return false;
+        }
+    }
+
     if (!isNull(appWin)) {
         appWin.setProgressText("Se salvează fișierul DWG...");
     }
@@ -292,9 +215,14 @@ DwgExporter.prototype.exportFile = function(fileName, nameFilter, setFileName) {
     var workDir = DwgConverter.createTempDir();
     var tmpDxf = workDir + "/drawing.dxf";
 
-    var ok = DwgImportExport.exportDxf(doc, tmpDxf);
+    // write temporary DXF with the native exporter. last argument false:
+    // keep file name and modified flag of the document unchanged:
+    var ok = di.exportFile(tmpDxf, "", false);
     if (!ok) {
         DwgConverter.removeDir(workDir);
+        if (!isNull(appWin)) {
+            appWin.setProgressText();
+        }
         DwgConverter.showError("Eroare la salvarea DWG", "Desenul nu a putut fi scris temporar ca DXF.");
         return false;
     }
@@ -335,29 +263,68 @@ DwgExporter.prototype.exportFile = function(fileName, nameFilter, setFileName) {
         return false;
     }
 
-    if (setFileName) {
-        doc.setFileName(fileName);
-        doc.setFileVersion(DwgImportExport.exportFilter);
+    doc.setFileName(fileName);
+    doc.setFileVersion(DwgImportExport.exportFilter);
+    doc.setModified(false);
+
+    // update window title / tab:
+    var title = new QFileInfo(fileName).fileName().replace(/&/g, "&&");
+    var mdiChild = isNull(appWin) ? undefined : appWin.getMdiChild();
+    if (!isNull(mdiChild) && !isDeleted(mdiChild)) {
+        mdiChild.setWindowTitle(title);
     }
+    if (!isNull(appWin)) {
+        var tabBar = appWin.getTabBar();
+        if (!isNull(tabBar)) {
+            tabBar.setTabToolTip(tabBar.currentIndex, fileName);
+        }
+        appWin.setWindowTitle(new QFileInfo(fileName).fileName() + " - " + qApp.applicationName);
+        var mdiArea = appWin.getMdiArea();
+        if (!isNull(mdiArea) && isFunction(mdiArea.updateTabBar)) {
+            mdiArea.updateTabBar();
+        }
+        appWin.handleUserMessage("Fișier salvat (DWG): " + QDir.toNativeSeparators(fileName));
+    }
+    RSettings.addRecentFile(fileName, di.getThumbnail());
     return true;
 };
 
+/**
+ * Wraps Save.prototype.save (scripts/File/Save/Save.js) so that saving a
+ * drawing with extension .dwg goes through saveDwg. Must be called in
+ * every script engine in which Save.js was included (idempotent).
+ */
+DwgImportExport.hookSave = function() {
+    if (typeof(Save)==="undefined" || isNull(Save.prototype) || Save.prototype.dwgHooked===true) {
+        return;
+    }
+    var origSave = Save.prototype.save;
+    Save.prototype.save = function(fileName, fileVersion, overwriteWarning) {
+        if (!isNull(fileName) && new QFileInfo(fileName).suffix().toLowerCase()==="dwg"
+                && !DwgImportExport.hasNativeDwgExport()) {
+            var di = this.getDocumentInterface();
+            if (isNull(di)) {
+                di = EAction.getDocumentInterface();
+            }
+            return DwgImportExport.saveDwg(di, fileName, overwriteWarning!==false);
+        }
+        return origSave.call(this, fileName, fileVersion, overwriteWarning);
+    };
+    Save.prototype.dwgHooked = true;
+};
 
+DwgImportExport.hasNativeDwgExport = function() {
+    return RFileExporterRegistry.getFilterStrings().join(";").toLowerCase().indexOf("*.dwg")!==-1;
+};
 
 /**
- * Registers the DWG importer / exporter unless a native DWG
- * implementation (e.g. a DWG plugin) is already available.
+ * Registers the DWG importer unless a native DWG implementation
+ * (e.g. a DWG plugin) is already available.
  */
 DwgImportExport.register = function() {
     var importers = RFileImporterRegistry.getFilterStrings().join(";").toLowerCase();
     if (importers.indexOf("*.dwg")===-1) {
         RFileImporterRegistry.registerFileImporter(new DwgImporterFactory());
         qDebug("DwgSupport: registered DWG importer (external converter)");
-    }
-
-    var exporters = RFileExporterRegistry.getFilterStrings().join(";").toLowerCase();
-    if (exporters.indexOf("*.dwg")===-1) {
-        RFileExporterRegistry.registerFileExporter(new DwgExporterFactory());
-        qDebug("DwgSupport: registered DWG exporter (external converter)");
     }
 };
