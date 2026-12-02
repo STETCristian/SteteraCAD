@@ -20,9 +20,11 @@
  * are saved as DWG through the external converter.
  */
 include("scripts/File/Save/Save.js");
+include("scripts/File/SaveAs/SaveAs.js");
 include("DwgImportExport.js");
 
 DwgImportExport.hookSave();
+DwgImportExport.hookSaveAs();
 
 function DwgSave(guiAction) {
     Save.call(this, guiAction);

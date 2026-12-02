@@ -29,40 +29,6 @@ SaveAsDwg.prototype = new EAction();
 
 SaveAsDwg.prototype.beginEvent = function() {
     EAction.prototype.beginEvent.call(this);
-
-    var appWin = EAction.getMainWindow();
-    var di = this.getDocumentInterface();
-    var doc = this.getDocument();
-
-    var fileName = doc.getFileName();
-    var startPath;
-    if (fileName.length>0) {
-        var fi = new QFileInfo(fileName);
-        startPath = fi.absolutePath() + "/" + fi.completeBaseName() + ".dwg";
-    }
-    else {
-        startPath = RSettings.getStringValue("DwgSupport/SavePath", QDir.homePath()) + "/desen.dwg";
-    }
-
-    var fileDialog = new QFileDialog(appWin, "Salvează ca DWG", startPath, "Desen DWG (*.dwg)");
-    fileDialog.setOption(QFileDialog.DontUseNativeDialog, getDontUseNativeDialog());
-    fileDialog.setOption(QFileDialog.DontConfirmOverwrite, true);
-    fileDialog.fileMode = QFileDialog.AnyFile;
-    fileDialog.acceptMode = QFileDialog.AcceptSave;
-    fileDialog.defaultSuffix = "dwg";
-    fileDialog.selectFile(startPath);
-
-    if (!fileDialog.exec()) {
-        destrDialog(fileDialog);
-        EAction.activateMainWindow();
-        this.terminate();
-        return;
-    }
-    var target = fileDialog.selectedFiles()[0];
-    RSettings.setValue("DwgSupport/SavePath", fileDialog.directory().absolutePath());
-    destrDialog(fileDialog);
-    EAction.activateMainWindow();
-
-    DwgImportExport.saveDwg(di, target, true);
+    DwgImportExport.saveAsDialog(this.getDocumentInterface(), true);
     this.terminate();
 };

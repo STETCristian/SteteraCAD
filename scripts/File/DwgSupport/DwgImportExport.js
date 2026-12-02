@@ -326,7 +326,15 @@ DwgImportExport.saveDwg = function(di, fileName, overwriteWarning) {
     doc.setFileVersion(DwgImportExport.exportFilter);
     doc.setModified(false);
 
-    // update window title / tab:
+    DwgImportExport.updateAfterSave(di, fileName, "DWG");
+    return true;
+};
+
+/**
+ * Updates window title, tab tool tip and recent files after saving.
+ */
+DwgImportExport.updateAfterSave = function(di, fileName, format) {
+    var appWin = RMainWindowQt.getMainWindow();
     var title = new QFileInfo(fileName).fileName().replace(/&/g, "&&");
     var mdiChild = isNull(appWin) ? undefined : appWin.getMdiChild();
     if (!isNull(mdiChild) && !isDeleted(mdiChild)) {
@@ -342,10 +350,86 @@ DwgImportExport.saveDwg = function(di, fileName, overwriteWarning) {
         if (!isNull(mdiArea) && isFunction(mdiArea.updateTabBar)) {
             mdiArea.updateTabBar();
         }
-        appWin.handleUserMessage("Fișier salvat (DWG): " + QDir.toNativeSeparators(fileName));
+        appWin.handleUserMessage("Fișier salvat (" + format + "): " + QDir.toNativeSeparators(fileName));
     }
     RSettings.addRecentFile(fileName, di.getThumbnail());
+};
+
+/**
+ * Saves the document as DXF with the built-in exporter.
+ */
+DwgImportExport.saveDxf = function(di, fileName, overwriteWarning) {
+    var appWin = RMainWindowQt.getMainWindow();
+    if (new QFileInfo(fileName).suffix().toLowerCase()!=="dxf") {
+        fileName = fileName + ".dxf";
+    }
+    if (overwriteWarning===true && new QFileInfo(fileName).exists()) {
+        var ret = QMessageBox.warning(appWin, "Suprascrie fișierul?",
+            "Fișierul „" + QDir.toNativeSeparators(fileName) + "” există deja. Îl suprascrieți?",
+            makeQMessageBoxStandardButtons(QMessageBox.Yes, QMessageBox.No));
+        if (ret!==QMessageBox.Yes) {
+            return false;
+        }
+    }
+    if (!di.exportFile(fileName, "", true)) {
+        DwgConverter.showError("Eroare la salvare", "Fișierul nu a putut fi salvat:\n" + fileName);
+        return false;
+    }
+    DwgImportExport.updateAfterSave(di, fileName, "DXF");
     return true;
+};
+
+/**
+ * File > Save As dialog with DWG as default format (DXF also offered).
+ * \return true if saved.
+ */
+DwgImportExport.saveAsDialog = function(di, dwgOnly) {
+    var appWin = RMainWindowQt.getMainWindow();
+    var doc = di.getDocument();
+    var dwgFilter = "Desen DWG (*.dwg)";
+    var dxfFilter = "Desen DXF (*.dxf)";
+
+    var fileName = doc.getFileName();
+    var startPath;
+    if (fileName.length>0) {
+        var fi = new QFileInfo(fileName);
+        startPath = fi.absolutePath() + "/" + fi.completeBaseName() + ".dwg";
+    }
+    else {
+        startPath = RSettings.getStringValue("DwgSupport/SavePath", QDir.homePath()) + "/desen.dwg";
+    }
+
+    var filters = dwgOnly===true ? [dwgFilter] : [dwgFilter, dxfFilter];
+    var fileDialog = new QFileDialog(appWin, dwgOnly===true ? "Salvează ca DWG" : "Salvează ca");
+    fileDialog.setNameFilters(filters);
+    fileDialog.selectNameFilter(dwgFilter);
+    fileDialog.setOption(QFileDialog.DontUseNativeDialog, getDontUseNativeDialog());
+    fileDialog.setOption(QFileDialog.DontConfirmOverwrite, true);
+    fileDialog.fileMode = QFileDialog.AnyFile;
+    fileDialog.acceptMode = QFileDialog.AcceptSave;
+    fileDialog.setDirectory(new QFileInfo(startPath).absolutePath());
+    fileDialog.selectFile(new QFileInfo(startPath).fileName());
+
+    if (!fileDialog.exec()) {
+        destrDialog(fileDialog);
+        if (!isNull(appWin)) {
+            appWin.activateWindow();
+        }
+        return false;
+    }
+    var target = fileDialog.selectedFiles()[0];
+    var filter = fileDialog.selectedNameFilter();
+    RSettings.setValue("DwgSupport/SavePath", fileDialog.directory().absolutePath());
+    destrDialog(fileDialog);
+    if (!isNull(appWin)) {
+        appWin.activateWindow();
+    }
+
+    var suffix = new QFileInfo(target).suffix().toLowerCase();
+    if (suffix==="dxf" || (suffix!=="dwg" && filter===dxfFilter)) {
+        return DwgImportExport.saveDxf(di, target, true);
+    }
+    return DwgImportExport.saveDwg(di, target, true);
 };
 
 /**
@@ -370,6 +454,32 @@ DwgImportExport.hookSave = function() {
         return origSave.call(this, fileName, fileVersion, overwriteWarning);
     };
     Save.prototype.dwgHooked = true;
+};
+
+/**
+ * Replaces the File > Save As dialog (scripts/File/SaveAs/SaveAs.js) by
+ * DwgImportExport.saveAsDialog, which saves DWG by default. Also used
+ * when saving a new drawing with File > Save. Command line use with
+ * arguments (saveas file.dxf) keeps the original behavior.
+ */
+DwgImportExport.hookSaveAs = function() {
+    if (typeof(SaveAs)==="undefined" || isNull(SaveAs.prototype) || SaveAs.prototype.dwgHooked===true) {
+        return;
+    }
+    var origBeginEvent = SaveAs.prototype.beginEvent;
+    SaveAs.prototype.beginEvent = function() {
+        if (!isNull(this.args) && this.args.length>=1) {
+            origBeginEvent.call(this);
+            return;
+        }
+        var di = this.getDocumentInterface();
+        if (isNull(di)) {
+            di = EAction.getDocumentInterface();
+        }
+        DwgImportExport.saveAsDialog(di, false);
+        this.terminate();
+    };
+    SaveAs.prototype.dwgHooked = true;
 };
 
 DwgImportExport.hasNativeDwgExport = function() {
