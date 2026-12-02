@@ -250,7 +250,15 @@ DwgImportExport.countLayoutEntities = function(doc) {
                 continue;
             }
             var id = doc.getBlockId(names[i]);
-            count += doc.queryBlockEntities(id).length;
+            var ids = doc.queryBlockEntities(id);
+            for (var k=0; k<ids.length; k++) {
+                var e = doc.queryEntityDirect(ids[k]);
+                // every layout has a default viewport, ignore viewports:
+                if (isNull(e) || isViewportEntity(e)) {
+                    continue;
+                }
+                count++;
+            }
         }
     } catch (e) {
         qWarning("DwgSupport: countLayoutEntities: " + e);
