@@ -154,9 +154,13 @@ AutoCadUi.fillToolBars = function() {
         }
         tb.clear();
         var commands = t[2];
+        // QToolBar.addAction does not accept QCAD's actions from scripts:
+        // use RGuiAction.addToToolBar with per toolbar sort orders that
+        // keep our order (a new group after each "-" gets a separator):
+        var group = 1;
         for (var k=0; k<commands.length; k++) {
             if (commands[k]==="-") {
-                tb.addSeparator();
+                group++;
                 continue;
             }
             var action = RGuiAction.getByCommand(commands[k]);
@@ -164,13 +168,15 @@ AutoCadUi.fillToolBars = function() {
                 qWarning("SteteraCAD: toolbar command not found: " + commands[k]);
                 continue;
             }
-            tb.addAction(action);
+            action.setGroupSortOrderOverride(t[0], group * 100);
+            action.setSortOrderOverride(t[0], k + 1);
+            action.addToToolBar(tb);
         }
     }
 };
 
 /**
- * Adds a shortcut to the action of the given command (keeps the others).
+ * Adds a shortcut to the given action (keeps the others).
  */
 AutoCadUi.addShortcut = function(action, key) {
     if (isNull(action)) {
