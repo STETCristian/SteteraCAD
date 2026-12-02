@@ -335,7 +335,7 @@ TextDialog.prototype.show =  function(textDataIn) {
         cbSimpleText.checked = RSettings.getBoolValue("TextDialog/SimpleText", false);
 
         // restore widgets that are not supported by WidgetFactory:
-        var mainFontName = RSettings.getStringValue("TextDialog/MainFont", "Arial");
+        var mainFontName = RSettings.getStringValue("TextDialog/MainFont", "Arial Narrow");
         var mainFontIndex = comboMainFont.findText(mainFontName);
         if (mainFontIndex>0) {
             comboMainFont.currentIndex = mainFontIndex;
