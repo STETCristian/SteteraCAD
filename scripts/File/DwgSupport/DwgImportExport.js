@@ -28,6 +28,12 @@
 
 include("DwgConverter.js");
 
+// optional Model / Layout support (layout names, page setup and viewports
+// are read on open and written back on save):
+if (exists("scripts/SteteraCAD/Layouts/LayoutsDoc.js")) {
+    include("scripts/SteteraCAD/Layouts/LayoutsDoc.js");
+}
+
 // "R27" makes File > Save As preselect this filter for .dwg files:
 var DwgImportExport = {};
 DwgImportExport.importFilter = "DWG Desen [convertor extern] (*.dwg)";
@@ -214,6 +220,10 @@ DwgImporter.prototype.importFile = function(fileName, nameFilter, params) {
     DwgImportExport.destroy(dxfImporter);
     if (ok) {
         DwgImportExport.renameAnonymousBlocks(doc);
+        if (typeof(LayoutsDoc)!=="undefined") {
+            // layouts are applied when the drawing is shown (LayoutTabs.js):
+            LayoutsDoc.readFromDxfFile(res.file, fileName);
+        }
     }
     DwgConverter.removeDir(workDir);
 
@@ -297,7 +307,9 @@ DwgImportExport.saveDwg = function(di, fileName, overwriteWarning) {
 
     // layouts (paper space) are not written by the built-in DXF exporter:
     // warn before overwriting an existing file that has layout content:
-    if (new QFileInfo(fileName).exists() && DwgImportExport.countLayoutEntities(doc)>0
+    // (not needed when the Model / Layout add-on writes the layouts back)
+    if (typeof(LayoutsDoc)==="undefined"
+            && new QFileInfo(fileName).exists() && DwgImportExport.countLayoutEntities(doc)>0
             && DwgImportExport.layoutWarned[fileName]!==true) {
         var mb = new QMessageBox(appWin);
         mb.icon = QMessageBox.Warning;
@@ -329,9 +341,26 @@ DwgImportExport.saveDwg = function(di, fileName, overwriteWarning) {
     var workDir = DwgConverter.createTempDir();
     var tmpDxf = workDir + "/drawing.dxf";
 
+    // layouts: written by the exporter as normal blocks, turned back into
+    // layouts afterwards:
+    var layoutCtx = undefined;
+    if (typeof(LayoutsDoc)!=="undefined") {
+        layoutCtx = LayoutsDoc.prepareExport(doc);
+    }
+
     // write temporary DXF with the native exporter. last argument false:
     // keep file name and modified flag of the document unchanged:
-    var ok = di.exportFile(tmpDxf, "", false);
+    var ok = false;
+    try {
+        ok = di.exportFile(tmpDxf, "", false);
+    } finally {
+        if (!isNull(layoutCtx)) {
+            LayoutsDoc.finishExport(doc, layoutCtx);
+        }
+    }
+    if (ok && !isNull(layoutCtx)) {
+        LayoutsDoc.postProcessDxf(tmpDxf, layoutCtx);
+    }
     if (!ok) {
         DwgConverter.removeDir(workDir);
         if (!isNull(appWin)) {
@@ -428,9 +457,24 @@ DwgImportExport.saveDxf = function(di, fileName, overwriteWarning) {
             return false;
         }
     }
-    if (!di.exportFile(fileName, "", true)) {
+    var layoutCtx = undefined;
+    if (typeof(LayoutsDoc)!=="undefined") {
+        layoutCtx = LayoutsDoc.prepareExport(di.getDocument());
+    }
+    var ok = false;
+    try {
+        ok = di.exportFile(fileName, "", true);
+    } finally {
+        if (!isNull(layoutCtx)) {
+            LayoutsDoc.finishExport(di.getDocument(), layoutCtx);
+        }
+    }
+    if (!ok) {
         DwgConverter.showError("Eroare la salvare", "Fișierul nu a putut fi salvat:\n" + fileName);
         return false;
+    }
+    if (!isNull(layoutCtx)) {
+        LayoutsDoc.postProcessDxf(fileName, layoutCtx);
     }
     DwgImportExport.updateAfterSave(di, fileName, "DXF");
     return true;
@@ -500,13 +544,29 @@ DwgImportExport.hookSave = function() {
     }
     var origSave = Save.prototype.save;
     Save.prototype.save = function(fileName, fileVersion, overwriteWarning) {
-        if (!isNull(fileName) && new QFileInfo(fileName).suffix().toLowerCase()==="dwg"
-                && !DwgImportExport.hasNativeDwgExport()) {
-            var di = this.getDocumentInterface();
-            if (isNull(di)) {
-                di = EAction.getDocumentInterface();
-            }
+        var suffix = isNull(fileName) ? "" : new QFileInfo(fileName).suffix().toLowerCase();
+        var di = this.getDocumentInterface();
+        if (isNull(di)) {
+            di = EAction.getDocumentInterface();
+        }
+        if (suffix==="dwg" && !DwgImportExport.hasNativeDwgExport()) {
             return DwgImportExport.saveDwg(di, fileName, overwriteWarning!==false);
+        }
+        if (suffix==="dxf" && typeof(LayoutsDoc)!=="undefined" && !isNull(di)
+                && !DwgImportExport.hasNativeDwgExport()) {
+            // DXF: keep layouts (the built-in exporter does not write them):
+            var doc = di.getDocument();
+            var layoutCtx = LayoutsDoc.prepareExport(doc);
+            var ret = false;
+            try {
+                ret = origSave.call(this, fileName, fileVersion, overwriteWarning);
+            } finally {
+                LayoutsDoc.finishExport(doc, layoutCtx);
+            }
+            if (ret===true && !isNull(layoutCtx)) {
+                LayoutsDoc.postProcessDxf(doc.getFileName(), layoutCtx);
+            }
+            return ret;
         }
         return origSave.call(this, fileName, fileVersion, overwriteWarning);
     };
