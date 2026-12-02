@@ -4,5 +4,7 @@
  */
 function postInit(basePath) {
     include(basePath + "/AutoCadMode.js");
+    include(basePath + "/AcUi.js");
     AutoCadMode.postInit(basePath);
+    AutoCadUi.postInit(basePath);
 }

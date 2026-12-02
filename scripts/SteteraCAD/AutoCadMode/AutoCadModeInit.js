@@ -10,7 +10,9 @@
  */
 function init(basePath) {
     include(basePath + "/AutoCadMode.js");
+    include(basePath + "/AcUi.js");
     AutoCadMode.applyDefaults();
+    AutoCadUi.init(basePath);
 
     var appWin = RMainWindowQt.getMainWindow();
     var action;
@@ -32,6 +34,7 @@ function init(basePath) {
     action.setRequiresDocument(true);
     action.setScriptFile(basePath + "/AcMove.js");
     action.setDefaultCommands(["acmove"]);
+    action.setIcon(basePath + "/AcMove.svg");
     action.setGroupSortOrder(13100);
     action.setSortOrder(110);
     action.setWidgetNames([]);
@@ -41,6 +44,7 @@ function init(basePath) {
     action.setRequiresDocument(true);
     action.setScriptFile(basePath + "/AcCopy.js");
     action.setDefaultCommands(["accopy"]);
+    action.setIcon(basePath + "/AcCopy.svg");
     action.setGroupSortOrder(13100);
     action.setSortOrder(120);
     action.setWidgetNames([]);
@@ -50,7 +54,30 @@ function init(basePath) {
     action.setRequiresDocument(true);
     action.setScriptFile(basePath + "/AcZoom.js");
     action.setDefaultCommands(["aczoom"]);
+    action.setIcon(basePath + "/AcZoom.svg");
     action.setGroupSortOrder(3300);
     action.setSortOrder(900);
     action.setWidgetNames([]);
+
+    // F3: object snap on / off:
+    action = new RGuiAction("Snap pornit / oprit (F3)", appWin);
+    action.setRequiresDocument(true);
+    action.setScriptFile(basePath + "/AcOsnap.js");
+    action.setDefaultCommands(["acosnap", "osnap"]);
+    action.setOverride();
+    action.setNoState();
+    action.setGroupSortOrder(15000);
+    action.setSortOrder(50);
+    action.setWidgetNames(["SnapMenu"]);
+
+    // F8: ortho on / off:
+    action = new RGuiAction("Ortho pornit / oprit (F8)", appWin);
+    action.setRequiresDocument(true);
+    action.setScriptFile(basePath + "/AcOrtho.js");
+    action.setDefaultCommands(["acortho", "ortho"]);
+    action.setOverride();
+    action.setNoState();
+    action.setGroupSortOrder(15600);
+    action.setSortOrder(50);
+    action.setWidgetNames(["SnapMenu"]);
 }

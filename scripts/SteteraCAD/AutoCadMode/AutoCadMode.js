@@ -86,6 +86,10 @@ AutoCadMode.aliases = [
     [ "zoomauto",      [ "ze" ],                        "Zoom extents" ],
     [ "zoompan",       [ "p", "pan" ],                  "Pan" ],
 
+    // panels:
+    [ "gy",            [ "la", "layer" ],               "Panou Layere (pornit/oprit)" ],
+    [ "gp",            [ "pr", "props", "properties" ], "Panou Proprietăți (Ctrl+1)" ],
+
     // edit / file:
     [ "undo",          [ "u" ],                         "Undo" ],
     [ "save",          [ "qsave" ],                     "Salvare" ],

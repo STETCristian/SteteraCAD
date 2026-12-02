@@ -11,6 +11,20 @@ Add-on (doar scripturi, fără recompilare) care face programul să se poarte ca
   (inclusiv coordonate: `100,50`, `@200,0`, `@500<45`).
 - `Ctrl+M` duce cursorul în linia de comandă (înainte era Spațiu).
 
+## Interfața ca în AutoCAD
+
+La prima pornire după instalare (o singură dată, apoi le puteți muta cum vreți):
+
+- interfață **gri închis** (desenul rămâne pe fundal alb);
+- panoul **Layere** (cu **Blocuri** ca a doua filă) în stânga, **Proprietăți** în dreapta, **linia de comandă** jos;
+- bara verticală de unelte din stânga (specifică QCAD) este ascunsă;
+- un al doilea rând de bare de unelte, grupate ca tab-ul *Home* din AutoCAD: **Draw**, **Modify**, **Annotation**, **Block**, **Utilities**.
+
+Taste ca în AutoCAD: **F3** snap pornit/oprit, **F7** grid, **F8** ortho, **Ctrl+1** proprietăți, **Ctrl+9** linia de comandă.
+Comenzi: `LA` panoul de layere, `PR` panoul de proprietăți, `OSNAP`, `ORTHO`.
+
+Nu se pot face în QCAD Community: Ribbon-ul cu tab-uri mari și tab-urile Model/Layout.
+
 > Comenzile de modificare (M, CO, RO, TR, ...) lucrează pe obiectele **selectate înainte** de comandă
 > (selectați cu clic/fereastră, apoi `M` + Spațiu). Selecția după comandă, ca în AutoCAD, va veni într-o versiune următoare.
 

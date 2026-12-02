@@ -45,6 +45,31 @@
                   focusAction.getShortcutsString().indexOf("Space")===-1, focusAction.getShortcutsString());
         }
 
+        // interface like AutoCAD:
+        var tbNames = ["AcDrawToolBar", "AcModifyToolBar", "AcAnnotationToolBar", "AcBlockToolBar", "AcUtilitiesToolBar"];
+        for (var t=0; t<tbNames.length; t++) {
+            var tb = appWin.findChild(tbNames[t]);
+            check("toolbar " + tbNames[t], !isNull(tb) && tb.actions().length>0 && tb.visible,
+                  isNull(tb) ? "-" : (tb.actions().length + " buttons, visible=" + tb.visible));
+        }
+        var cadTb = appWin.findChild("CadToolBar");
+        check("QCAD left toolbar hidden", isNull(cadTb) || !cadTb.visible);
+        var keys = { "acosnap": "F3", "acortho": "F8", "gp": "Ctrl+1", "gm": "Ctrl+9" };
+        for (var kc in keys) {
+            var ka = RGuiAction.getByCommand(kc);
+            var kstr = isNull(ka) ? "-" : ka.getShortcutsString();
+            check("key " + keys[kc] + " -> " + kc, kstr.indexOf(keys[kc])!==-1, kstr);
+        }
+        var gridA = RGuiAction.getByScriptFile("scripts/View/ToggleGrid/ToggleGrid.js");
+        check("key F7 -> grid", !isNull(gridA) && gridA.getShortcutsString().indexOf("F7")!==-1,
+              isNull(gridA) ? "-" : gridA.getShortcutsString());
+        check("dark interface", RSettings.getIntValue("SteteraCAD/ThemeVersion", 0)>=1,
+              "theme=" + RSettings.getStringValue("Theme/ThemeName", "") + " appearance=" + RSettings.getStringValue("Ui/Appearance", ""));
+        var layerDock = appWin.findChild("LayerListDock");
+        check("layers panel visible", !isNull(layerDock) && layerDock.visible);
+        var propDock = appWin.findChild("PropertyEditorDock");
+        check("properties panel visible", !isNull(propDock) && propDock.visible);
+
         check("key listener available", typeof(RKeyListenerAdapter)!=="undefined");
         check("key listener installed", !isNull(AutoCadMode.keyAdapter));
 
@@ -92,6 +117,10 @@
     catch (e) {
         check("exception", false, e.toString());
     }
+
+    // the test window may be closed without saving the window layout:
+    // apply the AutoCAD layout again on the next normal start:
+    RSettings.setValue("SteteraCAD/LayoutVersion", 0);
 
     out.push(failed===0 ? "TOTUL OK" : ("ERORI: " + failed));
 
