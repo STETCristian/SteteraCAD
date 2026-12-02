@@ -46,6 +46,8 @@ AutoCadMode.aliases = [
     [ "edittext",      [ "ed", "ddedit", "textedit" ],  "Editare text" ],
 
     // modify:
+    // must come before "accopy", which takes over "copy":
+    [ "copy",          [ "copyclip" ],                  "Copiere în clipboard (Ctrl+C)" ],
     [ "acmove",        [ "m", "move" ],                 "Mutare" ],
     [ "accopy",        [ "co", "cp", "copy" ],          "Copiere (multiplă)" ],
     [ "rotate",        [ "ro" ],                        "Rotire" ],
@@ -86,7 +88,6 @@ AutoCadMode.aliases = [
 
     // edit / file:
     [ "undo",          [ "u" ],                         "Undo" ],
-    [ "copy",          [ "copyclip" ],                  "Copiere în clipboard (Ctrl+C)" ],
     [ "save",          [ "qsave" ],                     "Salvare" ],
     [ "print",         [ "plot" ],                      "Printare" ],
 

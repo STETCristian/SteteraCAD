@@ -86,6 +86,7 @@
             check("Space ends line", !curName.endsWith("Line2P.js"), curName);
 
             di.killAllActions();
+            di.getDocument().setModified(false);
         }
     }
     catch (e) {
