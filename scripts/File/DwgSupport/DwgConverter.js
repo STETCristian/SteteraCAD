@@ -35,10 +35,12 @@ DwgConverter.LIBREDWG = "libredwg";
 DwgConverter.odaDownloadUrl = "https://www.opendesign.com/guestfiles/oda_file_converter";
 DwgConverter.libreDwgUrl = "https://www.gnu.org/software/libredwg/";
 
-// DXF version used when ODA converts DWG -> DXF. ACAD2018 DXF is UTF-8
-// and keeps Romanian diacritics (ACAD2000 turned s-comma / t-comma into ?):
+// DXF version used when ODA converts DWG -> DXF. ACAD2013 DXF is UTF-8 and
+// keeps Romanian diacritics (ACAD2000 turned s-comma / t-comma into ?).
+// Not ACAD2018: its MTEXT "Embedded Object" (101) subsection is misread by
+// dxflib (text height overwritten, giant texts, drawing extents wrong).
 DwgConverter.getDxfVersion = function() {
-    return RSettings.getStringValue("DwgSupport/DxfVersion", "ACAD2018");
+    return RSettings.getStringValue("DwgSupport/DxfVersion", "ACAD2013");
 };
 
 // DWG version written by ODA when saving (ACAD2013 = R27, opens in

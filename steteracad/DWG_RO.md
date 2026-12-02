@@ -59,7 +59,7 @@ apoi repornește programul.
   „îmbracă” `Save.prototype.save` pentru fișierele `.dwg`.
 - `scripts/File/DwgSupport/SaveAsDwg/` – comanda Fișier → Salvează ca DWG….
 - Setări (în `QCAD3.ini`, grupul `DwgSupport`): `ConverterPath`, `DxfVersion`
-  (implicit `ACAD2018`, păstrează diacriticele), `DwgVersion` (implicit `ACAD2013`).
+  (implicit `ACAD2013`, păstrează diacriticele), `DwgVersion` (implicit `ACAD2013`).
 - ODA File Converter este un program separat, gratuit dar cu sursă închisă; SteteraCAD
   doar îl pornește ca proces separat, nu îl include și nu se leagă de el, deci licența
   GPL a SteteraCAD nu este afectată. Alternativa complet liberă este LibreDWG (GPL),
