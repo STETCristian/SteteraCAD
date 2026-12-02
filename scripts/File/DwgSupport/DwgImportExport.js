@@ -307,7 +307,9 @@ DwgImportExport.saveDwg = function(di, fileName, overwriteWarning) {
 
     // layouts (paper space) are not written by the built-in DXF exporter:
     // warn before overwriting an existing file that has layout content:
-    if (new QFileInfo(fileName).exists() && DwgImportExport.countLayoutEntities(doc)>0
+    // (not needed when the Model / Layout add-on writes the layouts back)
+    if (typeof(LayoutsDoc)==="undefined"
+            && new QFileInfo(fileName).exists() && DwgImportExport.countLayoutEntities(doc)>0
             && DwgImportExport.layoutWarned[fileName]!==true) {
         var mb = new QMessageBox(appWin);
         mb.icon = QMessageBox.Warning;
@@ -455,9 +457,24 @@ DwgImportExport.saveDxf = function(di, fileName, overwriteWarning) {
             return false;
         }
     }
-    if (!di.exportFile(fileName, "", true)) {
+    var layoutCtx = undefined;
+    if (typeof(LayoutsDoc)!=="undefined") {
+        layoutCtx = LayoutsDoc.prepareExport(di.getDocument());
+    }
+    var ok = false;
+    try {
+        ok = di.exportFile(fileName, "", true);
+    } finally {
+        if (!isNull(layoutCtx)) {
+            LayoutsDoc.finishExport(di.getDocument(), layoutCtx);
+        }
+    }
+    if (!ok) {
         DwgConverter.showError("Eroare la salvare", "Fișierul nu a putut fi salvat:\n" + fileName);
         return false;
+    }
+    if (!isNull(layoutCtx)) {
+        LayoutsDoc.postProcessDxf(fileName, layoutCtx);
     }
     DwgImportExport.updateAfterSave(di, fileName, "DXF");
     return true;
