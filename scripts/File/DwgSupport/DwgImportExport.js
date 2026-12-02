@@ -236,6 +236,28 @@ DwgImporter.prototype.importFile = function(fileName, nameFilter, params) {
 
 
 
+DwgImportExport.layoutWarned = {};
+
+/**
+ * \return Number of entities in all layout (paper space) blocks.
+ */
+DwgImportExport.countLayoutEntities = function(doc) {
+    var count = 0;
+    try {
+        var names = doc.getBlockNames();
+        for (var i=0; i<names.length; i++) {
+            if (names[i].toLowerCase().indexOf("*paper_space")!==0) {
+                continue;
+            }
+            var id = doc.getBlockId(names[i]);
+            count += doc.queryBlockEntities(id).length;
+        }
+    } catch (e) {
+        qWarning("DwgSupport: countLayoutEntities: " + e);
+    }
+    return count;
+};
+
 /**
  * Saves the document of the given document interface as DWG.
  *
@@ -263,6 +285,33 @@ DwgImportExport.saveDwg = function(di, fileName, overwriteWarning) {
         if (ret!==QMessageBox.Yes) {
             return false;
         }
+    }
+
+    // layouts (paper space) are not written by the built-in DXF exporter:
+    // warn before overwriting an existing file that has layout content:
+    if (new QFileInfo(fileName).exists() && DwgImportExport.countLayoutEntities(doc)>0
+            && DwgImportExport.layoutWarned[fileName]!==true) {
+        var mb = new QMessageBox(appWin);
+        mb.icon = QMessageBox.Warning;
+        mb.windowTitle = "Atenție: layout-urile se pierd";
+        mb.text = "Acest desen are conținut în Layout-uri (chenare, cartușe).\n"
+            + "SteteraCAD nu poate încă salva Layout-urile: dacă salvați peste\n"
+            + QDir.toNativeSeparators(fileName) + "\n"
+            + "ele vor dispărea din fișier (rămâne doar copia .bak).";
+        var saveAsButton = mb.addButton("Salvează cu alt nume...", QMessageBox.AcceptRole);
+        var anywayButton = mb.addButton("Salvează oricum", QMessageBox.DestructiveRole);
+        mb.addButton("Renunță", QMessageBox.RejectRole);
+        mb.setDefaultButton(saveAsButton);
+        mb.exec();
+        var clicked = mb.clickedButton();
+        destrDialog(mb);
+        if (clicked===saveAsButton) {
+            return DwgImportExport.saveAsDialog(di, false);
+        }
+        if (clicked!==anywayButton) {
+            return false;
+        }
+        DwgImportExport.layoutWarned[fileName] = true;
     }
 
     if (!isNull(appWin)) {
